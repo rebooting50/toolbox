@@ -124,7 +124,7 @@ function fmt(n){if(n==null||isNaN(n))return'-';return Math.round(Number(n)).toLo
 function fW(n){if(n==null||isNaN(n))return'-';const v=Number(n);if(Math.abs(v)>=1e8)return(v/1e8).toFixed(1)+'억';if(Math.abs(v)>=1e4)return Math.round(v/1e4).toLocaleString()+'만';return fmt(v)}
 function fW2(n){if(n==null||isNaN(n))return'-';const v=Number(n);if(Math.abs(v)>=1e8)return(v/1e8).toFixed(2)+'억';if(Math.abs(v)>=1e4)return Math.round(v/1e4).toLocaleString()+'만';return fmt(v)}
 function pct(n){if(n==null||isNaN(n))return'-';const v=Number(n);return(v>=0?'+':'')+v.toFixed(2)+'%'}
-function pN(v){if(typeof v==='number')return v;if(!v)return 0;return Number(String(v).replace(/[,원%₩$]/g,''))||0}
+function pN(v){if(typeof v==='number')return v;if(!v)return 0;return Number(String(v).replace(/[^0-9.\-]/g,''))||0}
 
 function render(){
 renderKPI();renderAllocation();renderTotalLine();renderReturns();
@@ -296,7 +296,9 @@ return;
 }
 const mmap={};
 dv.forEach(r=>{
-const key=(r['연도']||'')+'-'+(String(r['월']||'').padStart(2,'0'));
+// const key=(r['연도']||'')+'-'+(String(r['월']||'').padStart(2,'0'));
+const mo=pN(r['월']); // "10월", "10" 등에서 숫자만 추출
+const key=(r['연도']||'')+'-'+String(mo).padStart(2, '0');
 mmap[key]=(mmap[key]||0)+pN(r['배당금']);
 });
 const labels=Object.keys(mmap).sort();
