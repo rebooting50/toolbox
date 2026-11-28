@@ -9,7 +9,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Segoe UI',sans-serif;background:#f4f7f9;color:#333333;padding:20px}
 h1{text-align:center;color:#0288d1;margin-bottom:6px;font-size:1.8rem}
-.sub{text-align:center;color:#617d4f;margin-bottom:20px;font-size:.85rem;color:#78909c}
+.sub{text-align:center;margin-bottom:20px;font-size:.85rem;color:#78909c}
 .bar{background:#ffffff;border:1px solid #e0e6ed;border-radius:8px;padding:12px 20px;margin-bottom:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 2px 4px rgba(0,0,0,0.04)}
 .bar label{color:#546e7a;font-size:.85rem;font-weight:600}
 .bar input{flex:1;min-width:280px;padding:8px 12px;background:#f8fafc;border:1px solid #cfd8dc;border-radius:4px;color:#333333;font-size:.85rem}
@@ -24,6 +24,7 @@ h1{text-align:center;color:#0288d1;margin-bottom:6px;font-size:1.8rem}
 .kpi{background:#ffffff;border:1px solid #e0e6ed;border-radius:12px;padding:14px;text-align:center;box-shadow:0 4px 6px rgba(0,0,0,0.02)}
 .kpi .v{font-size:1.4rem;font-weight:bold;color:#1a237e}
 .kpi .l{font-size:.75rem;color:#78909c;margin-top:4px;font-weight:600}
+.kpi .sub-note{font-size:.72rem;color:#546e7a;margin-top:4px}
 .pos{color:#d32f2f}.neg{color:#1565c0}
 .tabs{display:flex;gap:8px;margin-bottom:20px;justify-content:center;flex-wrap:wrap}
 .tab{padding:8px 16px;background:#ffffff;border:1px solid #cfd8dc;border-radius:20px;color:#546e7a;cursor:pointer;font-size:.85rem;font-weight:600;transition:all 0.2s}
@@ -42,6 +43,7 @@ canvas{max-height:300px}
 .badge.buy{background:#e3f2fd;color:#1565c0;border:1px solid #90caf9}
 .badge.sell{background:#ffebee;color:#c62828;border:1px solid #ef9a9a}
 .badge.normal{background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7}
+.goal-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:.8rem;color:#546e7a;margin-top:10px;padding-top:8px;border-top:1px dashed #e0e6ed}
 </style>
 </head>
 <body>
@@ -49,12 +51,12 @@ canvas{max-height:300px}
 <p class="sub">Google Sheets 실시간 연동</p>
 <div class="bar">
 <label>URL:</label>
-<input type="text" id="url" placeholder="Apps Script 배포 URL">
+<input type="text" id="url" value="https://script.google.com/macros/s/AKfycbyKS96ObXk_4YYWf4O-oEJ3SG4d6yV8UxFlFv4gRouZjsuGRM7ME3qZJk1fbLl_bzmD/exec" placeholder="Apps Script 배포 URL">
 <button id="btnLoad">불러오기</button>
 <span class="st" id="st"></span>
 </div>
 <div class="tabs">
-<button class="tab" data-s="overview">종합현황</button>
+<button class="tab on" data-s="overview">종합현황</button>
 <button class="tab" data-s="holdings">종목상세</button>
 <button class="tab" data-s="account">계좌현황</button>
 <button class="tab" data-s="monthly">월간추이</button>
@@ -69,6 +71,11 @@ canvas{max-height:300px}
 </div>
 <div class="grid">
 <div class="card"><h2>📊 종목별 수익률</h2><canvas id="c3"></canvas></div>
+<div class="card">
+<h2>🎯 목표 현금흐름 달성률</h2>
+<canvas id="c10"></canvas>
+<div class="goal-meta" id="goalMeta">목표 현금흐름 데이터를 불러오는 중입니다.</div>
+</div>
 </div>
 </div>
 <div class="sec" id="s-holdings">
@@ -88,6 +95,7 @@ canvas{max-height:300px}
 <div class="card"><h2>📋 월간 상세</h2><div class="tw" id="tMonth"></div></div>
 </div>
 <div class="sec" id="s-dividend">
+<div class="kpi-row" id="divKpi"></div>
 <div class="grid">
 <div class="card"><h2>💵 월별 배당금 추이</h2><canvas id="c6"></canvas></div>
 <div class="card"><h2>📅 연간 배당 요약</h2><canvas id="c7"></canvas></div>
@@ -98,7 +106,7 @@ canvas{max-height:300px}
 <div class="card" style="margin-top:20px"><h2>📋 배당 내역</h2><div class="tw" id="tDiv"></div></div>
 </div>
 </div>
-<p class="sub" id="msg">Apps Script URL을 입력하고 [불러오기]를 클릭하세요.</p>
+<p class="sub" id="msg">Apps Script URL을 확인하고 [불러오기]를 클릭하세요.</p>
 
 <script>
 let D = {};
@@ -109,7 +117,8 @@ async function load() {
   if (!u) { ss('URL 입력 필요', 1); return; }
   ss('로딩중...');
   try {
-    const r = await fetch(u + '?tab=all');
+    const sep = u.includes('?') ? '&' : '?';
+    const r = await fetch(u + sep + 'tab=all');
     if (!r.ok) throw new Error('HTTP ' + r.status);
     D = await r.json();
     ss('✅ 완료 (' + new Date().toLocaleTimeString() + ')');
@@ -155,8 +164,8 @@ function pct(n) {
 }
 
 function pN(v) {
-  if (typeof v === 'number') return v;
-  if (!v) return 0;
+  if (typeof v === 'number') return isNaN(v) ? 0 : v;
+  if (v == null || v === '') return 0;
   return Number(String(v).replace(/[^0-9.\-]/g, '')) || 0;
 }
 
@@ -169,17 +178,99 @@ function parsePctNum(val) {
   return n >= 1 ? n : n * 100;
 }
 
+function normKey(k) {
+  return String(k || '').replace(/\s+/g, '').replace(/[()]/g, '').toLowerCase();
+}
+
+function findMetricFromSheet(rows, candidateNames) {
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const targets = candidateNames.map(normKey);
+
+  // 1) 컬럼명(헤더) 매칭: 비어있지 않은 첫 번째 또는 마지막 요약 행에서 값 탐색
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    for (const key of Object.keys(row)) {
+      if (targets.includes(normKey(key))) {
+        const raw = row[key];
+        if (raw !== '' && raw != null && !isNaN(pN(raw))) {
+          return pN(raw);
+        }
+      }
+    }
+  }
+
+  // 2) 라벨-값 쌍 형태(예: { 구분: '이번달 배당금', 금액: 1200000 }) 대응
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const entries = Object.entries(row);
+    const matchedLabel = entries.some(([, v]) => targets.includes(normKey(v)));
+    if (matchedLabel) {
+      for (const [k, v] of entries) {
+        if (!targets.includes(normKey(v)) && typeof v !== 'boolean' && v !== '' && v != null) {
+          const num = pN(v);
+          if (num !== 0 || String(v).trim() === '0') return num;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function getDividendSummary() {
+  const ds = D['배당현황'] || [];
+  const dv = D['배당내역'] || [];
+
+  let currentMonth = findMetricFromSheet(ds, ['이번달 배당금', '당월 배당금', '이번달배당금']);
+  let avg12m = findMetricFromSheet(ds, ['12개월 평균배당금', '12개월 평균 배당금', '최근12개월평균배당금', '월평균배당금']);
+  let targetFlow = findMetricFromSheet(ds, ['목표현금흐름', '목표 현금흐름', '목표배당금', '목표 배당금']);
+
+  // 시트 값 누락 시 배당내역 기반 Fallback 계산
+  if (currentMonth == null && dv.length) {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    currentMonth = dv.reduce((sum, r) => {
+      const ry = pN(r['연도']);
+      const rm = pN(r['월']);
+      return (ry === y && rm === m) ? sum + pN(r['배당금']) : sum;
+    }, 0);
+  }
+
+  if (avg12m == null && dv.length) {
+    const monthTotals = {};
+    dv.forEach(r => {
+      const yr = String(r['연도'] || '').trim();
+      const mo = String(pN(r['월'])).padStart(2, '0');
+      if (yr && mo !== '00') {
+        const key = `${yr}-${mo}`;
+        monthTotals[key] = (monthTotals[key] || 0) + pN(r['배당금']);
+      }
+    });
+    const keys = Object.keys(monthTotals).sort().slice(-12);
+    avg12m = keys.length ? keys.reduce((s, k) => s + monthTotals[k], 0) / keys.length : 0;
+  }
+
+  return {
+    currentMonth: currentMonth ?? 0,
+    avg12m: avg12m ?? 0,
+    targetFlow: targetFlow ?? 0
+  };
+}
+
 function render() {
   renderKPI();
   renderAllocation();
   renderTotalLine();
   renderReturns();
+  renderDividendGoalChart();
   renderHoldingsTable();
   renderAccountChart();
   renderAccountTable();
   renderMonthlyLine();
   renderMonthlyDelta();
   renderMonthlyTable();
+  renderDividendSummaryKPI();
   renderDividendBar();
   renderDividendYearly();
   renderDividendByStock();
@@ -204,7 +295,93 @@ function renderKPI() {
     <div class="kpi"><div class="v ${delta >= 0 ? 'pos' : 'neg'}">${delta >= 0 ? '+' : ''}${fW2(delta)}원</div><div class="l">전월대비</div></div>
     <div class="kpi"><div class="v ${deltaR >= 0 ? 'pos' : 'neg'}">${pct(deltaR)}</div><div class="l">월 수익률</div></div>
     <div class="kpi"><div class="v">${fW2(totDiv)}원</div><div class="l">누적 배당금</div></div>
-    <div class="kpi"><div class="v">${h.length}개</div><div class="l">보유 종목</div></div>`;
+    <div class="kpi"><div class="v">${hFiltered.length}개</div><div class="l">보유 종목</div></div>`;
+}
+
+function renderDividendSummaryKPI() {
+  const { currentMonth, avg12m, targetFlow } = getDividendSummary();
+  const curRate = targetFlow > 0 ? (currentMonth / targetFlow * 100) : null;
+  const avgRate = targetFlow > 0 ? (avg12m / targetFlow * 100) : null;
+
+  document.getElementById('divKpi').innerHTML = `
+    <div class="kpi">
+      <div class="v">${fW2(currentMonth)}원</div>
+      <div class="l">이번달 배당금</div>
+      <div class="sub-note">${curRate != null ? '목표 대비 ' + curRate.toFixed(1) + '%' : '목표 미설정'}</div>
+    </div>
+    <div class="kpi">
+      <div class="v">${fW2(avg12m)}원</div>
+      <div class="l">12개월 평균배당금</div>
+      <div class="sub-note">${avgRate != null ? '목표 대비 ' + avgRate.toFixed(1) + '%' : '목표 미설정'}</div>
+    </div>
+    <div class="kpi">
+      <div class="v">${fW2(targetFlow)}원</div>
+      <div class="l">목표현금흐름</div>
+      <div class="sub-note">월 기준 목표 금액</div>
+    </div>`;
+}
+
+function renderDividendGoalChart() {
+  const { currentMonth, avg12m, targetFlow } = getDividendSummary();
+  const metaEl = document.getElementById('goalMeta');
+
+  if (!targetFlow || targetFlow <= 0) {
+    if (C['c10']) { C['c10'].destroy(); delete C['c10']; }
+    metaEl.innerHTML = `
+      <span>이번달 배당금: <strong>${fW2(currentMonth)}원</strong></span>
+      <span>12개월 평균배당금: <strong>${fW2(avg12m)}원</strong></span>
+      <span>목표현금흐름: <strong>미설정(0원)</strong></span>`;
+    return;
+  }
+
+  const curPct = Number((currentMonth / targetFlow * 100).toFixed(1));
+  const avgPct = Number((avg12m / targetFlow * 100).toFixed(1));
+  const amounts = [currentMonth, avg12m];
+
+  metaEl.innerHTML = `
+    <span>이번달: <strong>${fW2(currentMonth)}원</strong> (${curPct}%)</span>
+    <span>12개월 평균: <strong>${fW2(avg12m)}원</strong> (${avgPct}%)</span>
+    <span>목표: <strong>${fW2(targetFlow)}원</strong> (100%)</span>`;
+
+  rc('c10', 'bar', {
+    labels: ['이번달 배당금', '12개월 평균배당금'],
+    datasets: [{
+      label: '목표 대비 달성률 (%)',
+      data: [curPct, avgPct],
+      backgroundColor: [
+        curPct >= 100 ? 'rgba(46,125,50,.8)' : 'rgba(2,136,209,.8)',
+        avgPct >= 100 ? 'rgba(46,125,50,.8)' : 'rgba(255,152,0,.8)'
+      ],
+      borderRadius: 6,
+      maxBarThickness: 42
+    }]
+  }, {
+    indexAxis: 'y',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: function(ctx) {
+            const rate = ctx.raw;
+            const amt = amounts[ctx.dataIndex] || 0;
+            return `달성률 ${rate}% (${fW2(amt)}원 / 목표 ${fW2(targetFlow)}원)`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        suggestedMax: Math.max(100, curPct, avgPct) * 1.15,
+        ticks: { color: '#546e7a', callback: v => v + '%' },
+        grid: { color: '#eceff1' }
+      },
+      y: {
+        ticks: { color: '#333333', font: { size: 11, weight: 'bold' } },
+        grid: { display: false }
+      }
+    }
+  });
 }
 
 function renderAllocation() {
