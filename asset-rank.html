@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>리부팅50 — 대한민국 자산 순위 판독기</title>
+    <title>리부팅50 — 대한민국 자산·소득 순위 판독기</title>
     <script src="k-sdk.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <style>
@@ -15,7 +15,7 @@
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-            background: #f8fafc; /* 차분하고 세련된 슬레이트톤 배경 */
+            background: #f8fafc;
             color: #1e293b;
             line-height: 1.6;
             padding: 16px;
@@ -68,7 +68,7 @@
             align-items: center;
             gap: 4px;
         }
-        
+
         .channel-name::after {
             content: 'RANK';
             font-size: 9px;
@@ -106,6 +106,35 @@
             font-size: 14px;
             color: #64748b;
             margin-bottom: 24px;
+        }
+
+        /* 판독 모드 탭 */
+        .mode-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            background: #f1f5f9;
+            padding: 6px;
+            border-radius: 14px;
+            margin-bottom: 22px;
+        }
+
+        .mode-tab {
+            padding: 10px 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            background: transparent;
+            color: #64748b;
+            transition: all 0.2s;
+        }
+
+        .mode-tab.active {
+            background: white;
+            color: #0284c7;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
         }
 
         /* 입력 그룹 */
@@ -346,51 +375,60 @@
             <img src="https://yt3.ggpht.com/h_FARWUFahuMblQIBr6cldobBEjO5TGh3--M34WuMc51dwxY63OVOaOAseOtv8GqCcbSVtYkjg=s176-c-k-c0x00ffffff-no-rj" class="channel-logo-img" alt="리부팅50">
             <div class="channel-info">
                 <div class="channel-name">리부팅50 순위 통계소</div>
-                <div class="channel-sub">통계청 데이터를 기반으로 한 내 자산 위치 분석기</div>
+                <div class="channel-sub">통계 데이터를 기반으로 한 내 자산·소득 위치 분석기</div>
             </div>
         </a>
 
         <div class="card">
-            <h1>대한민국 자산 순위 판독기</h1>
-            <p class="subtitle">가구당 순자산을 입력하여 내 연령대 및 전체 순위 백분위를 확인합니다.</p>
+            <h1>대한민국 자산·소득 순위 판독기</h1>
+            <p class="subtitle">판독 기준을 선택하고 금액을 입력해 세대 평균 및 분위 위치를 확인합니다.</p>
+
+            <div class="mode-tabs" role="tablist">
+                <button type="button" class="mode-tab active" id="tabAsset" onclick="switchMode('asset')">💰 순자산 판독 (2026)</button>
+                <button type="button" class="mode-tab" id="tabIncome" onclick="switchMode('income')">💵 가구 소득 판독 (2025)</button>
+            </div>
 
             <div class="input-group">
                 <label>👥 연령 기준 설정</label>
                 <div class="input-row">
-                    <select id="ageGroup">
+                    <select id="ageGroup" onchange="syncDefaultValue()">
                         <option value="all">대한민국 전체 가구 기준</option>
-                        <option value="30">30대 가구주 기준</option>
+                        <option value="30">39세 이하 가구주 기준</option>
                         <option value="40">40대 가구주 기준</option>
                         <option value="50" selected>50대 가구주 기준</option>
-                        <option value="60">60대 이상 가구주 기준</option>
+                        <option value="60">60세 이상 가구주 기준</option>
                     </select>
                 </div>
             </div>
 
             <div class="input-group">
-                <label>💰 우리 가구 순자산 (총자산 - 부채)</label>
+                <label id="amountLabel">💰 우리 가구 순자산 (총자산 - 부채)</label>
                 <div class="input-row">
-                    <input type="number" id="netAsset" value="54000" step="1000">
+                    <input type="number" id="amountInput" value="58848" step="100">
                     <span class="unit">만 원</span>
                 </div>
             </div>
 
-            <button class="calc-btn" onclick="analyzeAssetRank()">📊 가구 자산 위치 판독하기</button>
+            <button class="calc-btn" onclick="analyzeRank()">📊 가구 위치 판독하기</button>
         </div>
 
         <div class="result-card" id="resultCard">
             <div id="captureArea" style="background: white; padding: 10px; border-radius: 16px;">
-                <div class="result-title">자산 위치 분석 리포트</div>
+                <div class="result-title" id="resultTitle">자산 위치 분석 리포트</div>
                 <div class="result-main" id="rankMainDisplay">결과 계산 중...</div>
 
                 <div class="result-grid">
                     <div class="result-item">
-                        <span class="label">입력한 순자산액</span>
-                        <span class="val" id="inputAssetDisplay">—</span>
+                        <span class="label" id="inputLabelDisplay">입력한 순자산액</span>
+                        <span class="val" id="inputValueDisplay">—</span>
                     </div>
                     <div class="result-item">
-                        <span class="label">선택 세대 평균 순자산</span>
+                        <span class="label" id="avgLabelDisplay">선택 세대 평균 순자산</span>
                         <span class="val" id="ageAverageDisplay">—</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="label">1~5분위 기준 구간</span>
+                        <span class="val" id="quintileDisplay">—</span>
                     </div>
                     <div class="result-item">
                         <span class="label">해당 그룹 내 추정 위치</span>
@@ -414,65 +452,162 @@
 
         <div class="footer">
             <a href="https://www.youtube.com/@%EB%A6%AC%EB%B6%80%ED%8C%8550" target="_blank">© 리부팅50 자산배분 인텔리전스</a>
-            <br><span style="font-size:11px; color:#cbd5e1; margin-top:4px; display:inline-block;">*본 자료는 가계금융복지조사 통계 공표치를 가공한 추정 커브 모델링입니다.</span>
+            <br><span id="footerNote" style="font-size:11px; color:#cbd5e1; margin-top:4px; display:inline-block;">*순자산은 2026년 기준, 가구 소득은 2025년 기준 1~5분위 평균 및 세대별 평균 통계를 반영한 모델링입니다.</span>
         </div>
     </div>
 
     <script>
+        let currentMode = 'asset'; // 'asset' | 'income'
+
+        // 순자산 2026년 데이터 (단위: 만 원)
+        const ASSET_QUINTILE_2026 = {
+            q1: 14963,
+            q2: 25693,
+            q3: 37380,
+            q4: 53909,
+            q5: 117023
+        };
+
+        const ASSET_AGE_AVG_2026 = {
+            all: 49799,
+            '30': 22793,
+            '40': 52020,
+            '50': 58848,
+            '60': 55833
+        };
+
+        // 가구 소득 2025년 데이터 (단위: 만 원)
+        const INCOME_QUINTILE_2025 = {
+            q1: 1574,
+            q2: 3609,
+            q3: 5860,
+            q4: 8954,
+            q5: 17932
+        };
+
+        const INCOME_AGE_AVG_2025 = {
+            all: 7587,
+            '30': 6845,
+            '40': 9619,
+            '50': 9852,
+            '60': 5866
+        };
+
         // 카카오 SDK 초기화 처리
         try {
             if (typeof Kakao !== 'undefined' && !Kakao.isInitialized()) {
-                Kakao.init('6ebaddaec876611ecd045b336acfdc66'); 
+                Kakao.init('6ebaddaec876611ecd045b336acfdc66');
                 console.log("카카오 SDK 초기화 성공:", Kakao.isInitialized());
             }
         } catch(e) {
             console.error("카카오 초기화 예외 로그:", e);
         }
 
-        function analyzeAssetRank() {
-            const assetValue = parseFloat(document.getElementById('netAsset').value) || 0;
-            const ageGroup = document.getElementById('ageGroup').value;
+        function switchMode(mode) {
+            currentMode = mode;
+            const isAsset = mode === 'asset';
 
-            if (assetValue <= 0) {
-                alert("정확한 자산 금액을 입력해주세요.");
+            document.getElementById('tabAsset').classList.toggle('active', isAsset);
+            document.getElementById('tabIncome').classList.toggle('active', !isAsset);
+
+            document.getElementById('amountLabel').textContent = isAsset
+                ? '💰 우리 가구 순자산 (총자산 - 부채)'
+                : '💵 우리 가구 연간 소득 (세전/합산 기준)';
+
+            document.getElementById('resultTitle').textContent = isAsset
+                ? '자산 위치 분석 리포트 (2026년 기준)'
+                : '가구 소득 위치 분석 리포트 (2025년 기준)';
+
+            document.getElementById('inputLabelDisplay').textContent = isAsset
+                ? '입력한 순자산액'
+                : '입력한 가구 소득';
+
+            document.getElementById('avgLabelDisplay').textContent = isAsset
+                ? '선택 세대 평균 순자산'
+                : '선택 세대 평균 소득';
+
+            syncDefaultValue();
+            document.getElementById('resultCard').classList.remove('show');
+        }
+
+        function syncDefaultValue() {
+            const ageGroup = document.getElementById('ageGroup').value;
+            const inputEl = document.getElementById('amountInput');
+            if (currentMode === 'asset') {
+                inputEl.value = ASSET_AGE_AVG_2026[ageGroup] ?? ASSET_AGE_AVG_2026.all;
+                inputEl.step = 1000;
+            } else {
+                inputEl.value = INCOME_AGE_AVG_2025[ageGroup] ?? INCOME_AGE_AVG_2025.all;
+                inputEl.step = 100;
+            }
+        }
+
+        function getQuintileInfo(value, isAsset) {
+            const q = isAsset ? ASSET_QUINTILE_2026 : INCOME_QUINTILE_2025;
+            if (value >= q.q5) {
+                return { label: "5분위 평균 이상 (상위 20% 구간)", pct: 12 };
+            } else if (value >= q.q4) {
+                return { label: "4~5분위 사이 (상위 약 20~30%)", pct: 25 };
+            } else if (value >= q.q3) {
+                return { label: "3~4분위 사이 (상위 약 30~50%)", pct: 40 };
+            } else if (value >= q.q2) {
+                return { label: "2~3분위 사이 (상위 약 50~70%)", pct: 60 };
+            } else if (value >= q.q1) {
+                return { label: "1~2분위 사이 (상위 약 70~85%)", pct: 78 };
+            } else {
+                return { label: "1분위 평균 미만 (하위권)", pct: 90 };
+            }
+        }
+
+        function analyzeRank() {
+            const value = parseFloat(document.getElementById('amountInput').value) || 0;
+            const ageGroup = document.getElementById('ageGroup').value;
+            const isAsset = currentMode === 'asset';
+
+            if (value <= 0) {
+                alert("정확한 금액을 입력해주세요.");
                 return;
             }
 
-            // 통계청 가계금융복지조사 기반 더미 분석 로직 모델링 적용
-            let averageAsset = 45000; // 기본 전체 평균값 세팅
-            let pct = 50;
+            const averageVal = isAsset
+                ? (ASSET_AGE_AVG_2026[ageGroup] ?? ASSET_AGE_AVG_2026.all)
+                : (INCOME_AGE_AVG_2025[ageGroup] ?? INCOME_AGE_AVG_2025.all);
 
-            if (ageGroup === '30') { averageAsset = 35000; }
-            else if (ageGroup === '40') { averageAsset = 49000; }
-            else if (ageGroup === '50') { averageAsset = 54000; }
-            else if (ageGroup === '60') { averageAsset = 42000; }
+            const qInfo = getQuintileInfo(value, isAsset);
+            let pct = qInfo.pct;
 
-            // 간단한 시뮬레이션 백분위 맵핑 펑션
-            if (assetValue >= 300000) { pct = 1; }
-            else if (assetValue >= 150000) { pct = 5; }
-            else if (assetValue >= 100000) { pct = 10; }
-            else if (assetValue >= 70000) { pct = 22; }
-            else if (assetValue >= averageAsset) { pct = 38; }
-            else if (assetValue >= 2000) { pct = 65; }
-            else { pct = 90; }
+            if (isAsset) {
+                if (value >= 300000) pct = 1;
+                else if (value >= 150000) pct = 5;
+            } else {
+                if (value >= 30000) pct = 2;
+                else if (value >= 20000) pct = 7;
+            }
 
             let classTitle = "";
-            if (pct <= 3) classTitle = "💎 [대한민국 최상위 다이아몬드 가문]";
-            else if (pct <= 10) classTitle = "🥇 [든든한 자산가 골드 클래스]";
-            else if (pct <= 35) classTitle = "🥈 [안정적인 중산층 실버 가구]";
-            else if (pct <= 60) classTitle = "🥉 [대한민국의 중심 브론즈 노멀]";
-            else classTitle = "🌱 [인공호흡 급한 자산 재부팅 요망 가구]";
+            if (isAsset) {
+                if (pct <= 3) classTitle = "💎 [대한민국 최상위 다이아몬드 가문]";
+                else if (pct <= 15) classTitle = "🥇 [든든한 자산가 골드 클래스]";
+                else if (pct <= 40) classTitle = "🥈 [안정적인 중산층 실버 가구]";
+                else if (pct <= 65) classTitle = "🥉 [대한민국의 중심 브론즈 노멀]";
+                else classTitle = "🌱 [자산 재부팅이 필요한 성장 가구]";
+            } else {
+                if (pct <= 5) classTitle = "💎 [대한민국 최상위 고소득 가구]";
+                else if (pct <= 15) classTitle = "🥇 [탄탄한 고소득 골드 가구]";
+                else if (pct <= 40) classTitle = "🥈 [안정적인 중상위 소득 가구]";
+                else if (pct <= 65) classTitle = "🥉 [대한민국의 중심 표준 소득 가구]";
+                else classTitle = "🌱 [소득 파이프라인 확장이 필요한 가구]";
+            }
 
-            // UI 출력 바인딩
-            document.getElementById('inputAssetDisplay').textContent = formatMoney(assetValue * 10000);
-            document.getElementById('ageAverageDisplay').textContent = formatMoney(averageAsset * 10000);
+            document.getElementById('inputValueDisplay').textContent = formatMoney(value * 10000);
+            document.getElementById('ageAverageDisplay').textContent = formatMoney(averageVal * 10000);
+            document.getElementById('quintileDisplay').textContent = qInfo.label;
             document.getElementById('percentileDisplay').textContent = `상위 약 ${pct}% 포지션`;
             document.getElementById('rankMainDisplay').textContent = classTitle;
 
             const card = document.getElementById('resultCard');
             card.classList.add('show');
 
-            // 애니메이션 바 채우기
             setTimeout(() => {
                 document.getElementById('barFill').style.width = (100 - pct) + '%';
             }, 100);
@@ -492,13 +627,15 @@
 
         // 1. 텍스트 복사 방식
         function copyRankResult() {
+            const modeText = currentMode === 'asset' ? '순자산 (2026)' : '가구 소득 (2025)';
             const rankTitle = document.getElementById('rankMainDisplay').textContent;
             const ageGroupText = document.getElementById('ageGroup').options[document.getElementById('ageGroup').selectedIndex].text;
-            const inputAsset = document.getElementById('inputAssetDisplay').textContent;
+            const inputVal = document.getElementById('inputValueDisplay').textContent;
+            const quintile = document.getElementById('quintileDisplay').textContent;
             const position = document.getElementById('percentileDisplay').textContent;
             const currentUrl = window.location.href;
 
-            const text = `🕵️‍♂️ [리부팅50] 대한민국 자산 순위 판독 결과!\n\n내 연령대 포지션은? 📊\n- 세대 기준군: ${ageGroupText}\n- 나의 자산액: ${inputAsset}\n- 추정 계급: ${rankTitle}\n- 최종 위치: ${position}\n\n나도 대한민국 상위 몇 %인지 확인해보기 👇\n🔗 ${currentUrl}\n\n🎥 50대 은퇴 탈출기 채널: 리부팅50`;
+            const text = `🕵️‍♂️ [리부팅50] 대한민국 ${modeText} 순위 판독 결과!\n\n내 연령대 포지션은? 📊\n- 세대 기준군: ${ageGroupText}\n- 나의 금액: ${inputVal}\n- 분위 구간: ${quintile}\n- 추정 계급: ${rankTitle}\n- 최종 위치: ${position}\n\n나도 대한민국 상위 몇 %인지 확인해보기 👇\n🔗 ${currentUrl}\n\n🎥 50대 은퇴 탈출기 채널: 리부팅50`;
 
             if (navigator.clipboard) {
                 navigator.clipboard.writeText(text).then(() => alert('결과 랭킹 텍스트가 📋 클립보드에 복사되었습니다!'));
@@ -524,15 +661,16 @@
                 return;
             }
 
+            const modeLabel = currentMode === 'asset' ? '자산' : '가구 소득';
             const rankTitle = document.getElementById('rankMainDisplay').textContent;
-            const baseDomain = "https://rebooting50.github.io/toolbox/asset-rank.html"; 
+            const baseDomain = "https://rebooting50.github.io/toolbox/asset-rank.html";
             const safeImg = "https://ssl.gstatic.com/onebox/financial/charts/common/trending_up_green_24dp.png";
 
             Kakao.Share.sendDefault({
                 objectType: 'feed',
                 content: {
-                    title: '🕵️‍♂️ 대한민국 자산 순위 판독 결과',
-                    description: `나의 대한민국 자산 위치 판독 결과:\n${rankTitle}`,
+                    title: `🕵️‍♂️ 대한민국 ${modeLabel} 순위 판독 결과`,
+                    description: `나의 대한민국 ${modeLabel} 위치 판독 결과:\n${rankTitle}`,
                     imageUrl: safeImg,
                     link: { mobileWebUrl: baseDomain, webUrl: baseDomain },
                 },
@@ -545,14 +683,15 @@
             const captureArea = document.getElementById('captureArea');
             html2canvas(captureArea, {
                 backgroundColor: "#ffffff",
-                scale: 2, 
+                scale: 2,
                 logging: false,
                 useCORS: true
             }).then(canvas => {
                 const image = canvas.toDataURL('image/png');
                 const link = document.createElement('a');
+                const suffix = currentMode === 'asset' ? '자산' : '가구소득';
                 link.href = image;
-                link.download = '리부팅50_자산순위_판독_결과.png';
+                link.download = `리부팅50_${suffix}순위_판독_결과.png`;
                 link.click();
             }).catch(err => {
                 alert("이미지 변환 중 오류가 발생했습니다.");
@@ -561,7 +700,7 @@
 
         document.querySelectorAll('input[type="number"]').forEach(input => {
             input.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') analyzeAssetRank();
+                if (e.key === 'Enter') analyzeRank();
             });
         });
     </script>
