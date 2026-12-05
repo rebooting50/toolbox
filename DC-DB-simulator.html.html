@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>퇴직연금 DB vs DC 시뮬레이터</title>
+<style>
+  :root{ --db:#2f6fb5; --dc:#d9534f; --ink:#23282d; --sub:#6b7280; --line:#e3e6ea; --bg:#f6f7f9; }
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px 16px 64px;font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+  .wrap{max-width:1040px;margin:0 auto}
+  h1{font-size:28px;margin:0 0 4px;letter-spacing:-0.5px}
+  .lead{color:var(--sub);font-size:15px;margin:0 0 20px}
+
+  .screen-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px;background:#fff;padding:8px;border:1px solid var(--line);border-radius:12px}
+  .screen-btn{padding:11px 12px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--sub);border-radius:8px;transition:all .15s ease}
+  .screen-btn:hover{background:#f3f5f8;color:var(--ink)}
+  .screen-btn.active{background:var(--ink);color:#fff}
+
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:18px}
+  .card h2{font-size:17px;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+  label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin-bottom:6px}
+  input[type=number]{width:100%;padding:10px 12px;font-size:17px;font-weight:600;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  input[type=number]:focus{outline:2px solid #9ec1e8;border-color:#9ec1e8}
+  .unit{font-size:12px;color:var(--sub);font-weight:400}
+  .modes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .modes button{flex:1;min-width:150px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:8px}
+  .modes button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:12px}
+  .chk input{width:18px;height:18px;flex:none}
+  .chk label{margin:0;font-size:14px;color:var(--ink);font-weight:600}
+  .run{width:100%;padding:15px;font-size:17px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff;border:0;border-radius:10px;margin-top:4px}
+  .run:hover{background:#000}
+  .result{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+  .box{border-radius:12px;padding:18px 20px;border:2px solid}
+  .box.db{border-color:var(--db);background:#f2f7fc}
+  .box.dc{border-color:var(--dc);background:#fdf4f3}
+  .box .tag{font-size:13px;font-weight:700;letter-spacing:1px}
+  .box.db .tag{color:var(--db)} .box.dc .tag{color:var(--dc)}
+  .box .big{font-size:30px;font-weight:800;letter-spacing:-1px;margin:4px 0 2px}
+  .box .note{font-size:13px;color:var(--sub)}
+  .verdict{text-align:center;padding:18px;border-radius:12px;font-size:20px;font-weight:800;background:#fff;border:1px solid var(--line);margin-bottom:18px;letter-spacing:-0.5px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--sub);font-size:12px;font-weight:700;background:#fafbfc}
+  td.num{font-variant-numeric:tabular-nums;font-weight:600}
+  tr.hl td{background:#fffbe9}
+  .win{color:var(--dc);font-weight:700} .lose{color:var(--db);font-weight:700}
+  canvas{width:100%;height:auto;display:block}
+  .legend{display:flex;gap:18px;font-size:13px;color:var(--sub);margin-top:10px;flex-wrap:wrap}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .sw{width:14px;height:4px;border-radius:2px;display:inline-block}
+  .hint{font-size:13px;color:var(--sub);background:#fafbfc;border-left:3px solid var(--line);padding:10px 14px;border-radius:0 6px 6px 0;margin-top:14px}
+  .eff{background:#eef5fb;border-left-color:var(--db);color:#1d4f82;font-weight:600}
+  .hide{display:none}
+  .quick-next{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .quick-next button{flex:1;min-width:160px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid var(--line);background:#fafbfc;color:var(--ink);border-radius:8px}
+  .quick-next button:hover{background:#eef2f6}
+  @media (max-width:720px){ .screen-nav{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:620px){ .result{grid-template-columns:1fr} h1{font-size:22px} .box .big{font-size:26px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>퇴직연금 DB vs DC 시뮬레이터</h1>
+  <p class="lead">원하는 화면 버튼을 눌러 입력, 요약·판정, 차트, 시나리오 비교를 한 화면씩 확인하세요.</p>
+
+  <nav class="screen-nav" aria-label="화면 전환 메뉴">
+    <button type="button" class="screen-btn active" data-screen="input">1. 입력 설정</button>
+    <button type="button" class="screen-btn" data-screen="summary">2. 요약 · 판정</button>
+    <button type="button" class="screen-btn" data-screen="charts">3. 차트 분석</button>
+    <button type="button" class="screen-btn" data-screen="scenarios">4. 시나리오 비교</button>
+  </nav>
+
+  <!-- 화면 1: 입력 설정 -->
+  <section id="screen-input" class="screen">
+    <div class="card">
+      <h2>1. 임금 조건</h2>
+      <div class="grid">
+        <div>
+          <label>초기 월평균임금 <span class="unit">(만원)</span></label>
+          <input type="number" id="w0" value="500" min="1" step="10">
+        </div>
+        <div>
+          <label>연 임금상승률 <span class="unit">(%)</span></label>
+          <input type="number" id="g" value="4" step="0.1">
+        </div>
+        <div>
+          <label>남은 근속 기간 <span class="unit">(년)</span></label>
+          <input type="number" id="n" value="20" min="1" max="45" step="1">
+        </div>
+        <div>
+          <label>DC 전환 시점 <span class="unit">(N년 뒤 · 0=지금 바로)</span></label>
+          <input type="number" id="sw" value="0" min="0" max="45" step="1">
+        </div>
+      </div>
+      <div class="chk">
+        <input type="checkbox" id="peakOn">
+        <label for="peakOn">임금피크제 적용</label>
+      </div>
+      <div class="grid hide" id="peakBox" style="margin-top:12px">
+        <div>
+          <label>피크 시작 <span class="unit">(퇴직 N년 전)</span></label>
+          <input type="number" id="peakYears" value="5" min="1" max="20" step="1">
+        </div>
+        <div>
+          <label>임금 감액률 <span class="unit">(%)</span></label>
+          <input type="number" id="peakCut" value="40" min="0" max="90" step="5">
+        </div>
+      </div>
+      <div class="hint">
+        전환 전 기간은 양쪽 모두 DB 규칙으로 쌓이고, 전환 시점에 그 적립금이 DC로 넘어갑니다.<br>
+        DB = 퇴직 시점 월평균임금 × 근속연수 &nbsp;|&nbsp; DC = 잔액을 1년 운용 후 그 해 적립분(연간임금÷12)을 더함
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. 수익률 조건</h2>
+      <div class="chk" style="margin-top:0;margin-bottom:14px">
+        <input type="checkbox" id="blendOn" checked>
+        <label for="blendOn">안전자산 의무 비중 반영 (DC는 위험자산 70%까지만 가능)</label>
+      </div>
+
+      <div class="grid hide" id="simpleBox">
+        <div>
+          <label>DC 평균 수익률 <span class="unit">(연 %)</span></label>
+          <input type="number" id="r" value="6" step="0.1">
+        </div>
+        <div>
+          <label>수익률 변동성 <span class="unit">(표준편차 %)</span></label>
+          <input type="number" id="vol" value="15" min="0" step="1">
+        </div>
+      </div>
+
+      <div class="grid" id="blendBox">
+        <div>
+          <label>위험자산 기대수익률 <span class="unit">(연 %)</span></label>
+          <input type="number" id="rRisk" value="9" step="0.1">
+        </div>
+        <div>
+          <label>위험자산 변동성 <span class="unit">(표준편차 %)</span></label>
+          <input type="number" id="volRisk" value="18" min="0" step="1">
+        </div>
+        <div>
+          <label>안전자산 금리 <span class="unit">(연 %)</span></label>
+          <input type="number" id="rSafe" value="3" step="0.1">
+        </div>
+        <div>
+          <label>위험자산 비중 <span class="unit">(%, 법정 한도 70)</span></label>
+          <input type="number" id="wRisk" value="70" min="0" max="70" step="5">
+        </div>
+      </div>
+
+      <div class="hint eff" id="effBox"></div>
+
+      <div class="grid" id="trialBox" style="margin-top:14px">
+        <div>
+          <label>시뮬레이션 횟수 <span class="unit">(몬테카를로 모드)</span></label>
+          <input type="number" id="trials" value="5000" min="100" max="50000" step="500">
+        </div>
+      </div>
+    </div>
+
+    <div class="modes">
+      <button type="button" id="mFix" class="on">고정 수익률</button>
+      <button type="button" id="mMc">몬테카를로 (변동성 반영)</button>
+    </div>
+
+    <button type="button" class="run" id="run">시뮬레이션 실행 후 요약 화면 보기</button>
+  </section>
+
+  <!-- 화면 2: 요약 · 판정 -->
+  <section id="screen-summary" class="screen hide">
+    <div id="summaryOut"></div>
+  </section>
+
+  <!-- 화면 3: 차트 분석 -->
+  <section id="screen-charts" class="screen hide">
+    <div id="chartsOut"></div>
+  </section>
+
+  <!-- 화면 4: 시나리오 비교 -->
+  <section id="screen-scenarios" class="screen hide">
+    <div id="scenariosOut"></div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var mode = "fix";
+  var currentScreen = "input";
+  var lastState = null;
+
+  function el(id){ return document.getElementById(id); }
+
+  var navButtons = document.querySelectorAll(".screen-btn");
+  for (var i = 0; i < navButtons.length; i++){
+    navButtons[i].onclick = function(){
+      showScreen(this.getAttribute("data-screen"));
+    };
+  }
+
+  function showScreen(name){
+    currentScreen = name;
+    var screens = ["input", "summary", "charts", "scenarios"];
+    for (var i = 0; i < screens.length; i++){
+      var k = screens[i];
+      el("screen-" + k).classList.toggle("hide", k !== name);
+    }
+    for (var j = 0; j < navButtons.length; j++){
+      var btn = navButtons[j];
+      btn.classList.toggle("active", btn.getAttribute("data-screen") === name);
+    }
+    if (name !== "input"){
+      calculateAndRender();
+      if (name === "charts"){
+        renderChartsCanvas();
+      }
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  el("mFix").onclick = function(){ setMode("fix"); };
+  el("mMc").onclick  = function(){ setMode("mc"); };
+  el("peakOn").onchange = function(){
+    el("peakBox").classList.toggle("hide", !this.checked);
+    calculateAndRender();
+  };
+  el("blendOn").onchange = function(){
+    el("blendBox").classList.toggle("hide", !this.checked);
+    el("simpleBox").classList.toggle("hide", this.checked);
+    calculateAndRender();
+  };
+  el("run").onclick = function(){
+    calculateAndRender();
+    showScreen("summary");
+  };
+
+  function setMode(m){
+    mode = m;
+    el("mFix").classList.toggle("on", m === "fix");
+    el("mMc").classList.toggle("on", m === "mc");
+    el("trialBox").classList.toggle("hide", m === "fix");
+    calculateAndRender();
+  }
+
+  // ---------- 입력 ----------
+  function readInput(){
+    var n = Math.max(1, Math.round(+el("n").value || 1));
+    var peakOn = el("peakOn").checked;
+    var py = Math.round(+el("peakYears").value || 0);
+    var blend = el("blendOn").checked;
+
+    var r, vol, effNote = "";
+    if (blend){
+      var rk = (+el("rRisk").value || 0) / 100;
+      var vk = Math.max(0, +el("volRisk").value || 0) / 100;
+      var rs = (+el("rSafe").value || 0) / 100;
+      var wk = Math.min(100, Math.max(0, +el("wRisk").value || 0)) / 100;
+      r = wk * rk + (1 - wk) * rs;
+      vol = wk * vk;
+      effNote = "위험자산 " + (wk*100).toFixed(0) + "% × " + pct(rk,1) + " + 안전자산 "
+              + ((1-wk)*100).toFixed(0) + "% × " + pct(rs,1)
+              + " → <strong>계좌 실효 수익률 " + pct(r,2) + "</strong> (변동성 " + pct(vol,1) + ")";
+    } else {
+      r = (+el("r").value || 0) / 100;
+      vol = Math.max(0, +el("vol").value || 0) / 100;
+      effNote = "DC 평균 수익률 <strong>" + pct(r,2) + "</strong> (변동성 " + pct(vol,1) + ")";
+    }
+
+    return {
+      w0: +el("w0").value || 0,
+      g: (+el("g").value || 0) / 100,
+      n: n,
+      sw: Math.min(n, Math.max(0, Math.round(+el("sw").value || 0))),
+      r: r, vol: vol, effNote: effNote,
+      trials: Math.min(50000, Math.max(100, Math.round(+el("trials").value || 1000))),
+      peakOn: peakOn,
+      peakStart: peakOn ? Math.max(0, n - py) : n,
+      peakCut: (+el("peakCut").value || 0) / 100
+    };
+  }
+
+  // ---------- 핵심 계산 ----------
+  function salaryPath(p){
+    var arr = [], base = p.w0, frozen = null;
+    for (var k = 1; k <= p.n; k++){
+      if (k > 1 && k <= p.peakStart) base = base * (1 + p.g);
+      if (k > p.peakStart){
+        if (frozen === null) frozen = base * (1 - p.peakCut);
+        arr.push(frozen);
+      } else arr.push(base);
+    }
+    return arr;
+  }
+
+  function dbTotal(p, sal){ return sal[p.n - 1] * p.n; }
+
+  function dbSeries(p, sal){
+    var out = [];
+    for (var k = 1; k <= p.n; k++) out.push(sal[k - 1] * k);
+    return out;
+  }
+
+  function dcSeries(p, sal, returns, m){
+    if (m === undefined) m = p.sw;
+    var out = [], total = 0;
+    for (var k = 1; k <= p.n; k++){
+      if (k <= m){
+        total = sal[k - 1] * k;
+      } else {
+        var ret = returns[k - 1];
+        if (ret < -0.95) ret = -0.95;
+        total = total * (1 + ret) + sal[k - 1];
+      }
+      out.push(total);
+    }
+    return out;
+  }
+
+  function fixedReturns(p, r){
+    var a = [];
+    for (var i = 0; i < p.n; i++) a.push(r);
+    return a;
+  }
+
+  function finalOf(p, sal, rets, m){
+    var s = dcSeries(p, sal, rets, m);
+    return s[s.length - 1];
+  }
+
+  function breakeven(p, sal, m){
+    var target = dbTotal(p, sal), lo = -0.95, hi = 1.5;
+    function f(r){ return finalOf(p, sal, fixedReturns(p, r), m) - target; }
+    if (f(lo) > 0) return lo;
+    if (f(hi) < 0) return null;
+    for (var i = 0; i < 160; i++){
+      var mid = (lo + hi) / 2;
+      if (f(mid) < 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  var spare = null;
+  function randn(){
+    if (spare !== null){ var s = spare; spare = null; return s; }
+    var u = 0, v = 0, s2 = 0;
+    do { u = Math.random()*2-1; v = Math.random()*2-1; s2 = u*u+v*v; } while (s2 === 0 || s2 >= 1);
+    var m = Math.sqrt(-2 * Math.log(s2) / s2);
+    spare = v * m;
+    return u * m;
+  }
+
+  function percentile(sorted, q){
+    if (!sorted.length) return 0;
+    var i = (sorted.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+    if (lo === hi) return sorted[lo];
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+  }
+
+  function mc(p, sal, m, trials, keepPaths){
+    var finals = [], paths = [], db = dbTotal(p, sal), over = 0;
+    for (var t = 0; t < trials; t++){
+      var rets = [];
+      for (var k = 0; k < p.n; k++) rets.push(p.r + p.vol * randn());
+      var s = dcSeries(p, sal, rets, m);
+      var f = s[s.length - 1];
+      finals.push(f);
+      if (f > db) over++;
+      if (keepPaths && paths.length < 120) paths.push(s);
+    }
+    finals.sort(function(a,b){ return a-b; });
+    return { finals: finals, paths: paths, winRate: over / trials };
+  }
+
+  // ---------- 표기 ----------
+  function won(v){
+    var man = Math.round(v), neg = man < 0;
+    man = Math.abs(man);
+    var eok = Math.floor(man / 10000), rest = man % 10000;
+    var s = eok > 0 ? eok + "억" + (rest > 0 ? " " + rest.toLocaleString() + "만" : "")
+                    : rest.toLocaleString() + "만원";
+    return (neg ? "-" : "") + s;
+  }
+  function pct(v, d){ return (v*100).toFixed(d === undefined ? 1 : d) + "%"; }
+  function signPct(v){ return (v >= 0 ? "+" : "") + (v*100).toFixed(1) + "%"; }
+
+  // ---------- 계산 및 화면별 HTML 구성 ----------
+  function calculateAndRender(){
+    var p = readInput();
+    var sal = salaryPath(p);
+    var db = dbTotal(p, sal);
+    var be = breakeven(p, sal, p.sw);
+    el("effBox").innerHTML = p.effNote;
+
+    var summaryHtml = "";
+    var chartsHtml = "";
+    var scenariosHtml = "";
+
+    var navButtonsHtml = '<div class="quick-next">'
+      + '<button type="button" onclick="window.__goScreen(\'input\')">입력 조건 수정</button>'
+      + '<button type="button" onclick="window.__goScreen(\'charts\')">차트 분석 보기</button>'
+      + '<button type="button" onclick="window.__goScreen(\'scenarios\')">시나리오 비교 보기</button>'
+      + '</div>';
+
+    if (mode === "fix"){
+      var dcS = dcSeries(p, sal, fixedReturns(p, p.r), p.sw);
+      var dc = dcS[dcS.length - 1];
+      var diff = dc / db - 1;
+
+      summaryHtml += box2(db, dc, diff, null, p);
+      summaryHtml += verdict(diff, be, p.r);
+      summaryHtml += beCard(be, p);
+      summaryHtml += navButtonsHtml;
+
+      chartsHtml += '<div class="card"><h2>연도별 누적 — 그 해에 퇴직했다면</h2>'
+                 + '<canvas id="c1" width="980" height="380"></canvas>'
+                 + '<div class="legend"><span><i class="sw" style="background:#2f6fb5"></i>DB</span>'
+                 + '<span><i class="sw" style="background:#d9534f"></i>DC (전환 ' + p.sw + '년 뒤)</span></div>'
+                 + '<div class="quick-next">'
+                 + '<button type="button" onclick="window.__goScreen(\'summary\')">요약 · 판정으로</button>'
+                 + '<button type="button" onclick="window.__goScreen(\'scenarios\')">시나리오 비교로</button>'
+                 + '</div></div>';
+
+      scenariosHtml += switchTable(p, sal, db, false);
+      scenariosHtml += seqTable(p, sal, db);
+      scenariosHtml += '<div class="quick-next">'
+                    + '<button type="button" onclick="window.__goScreen(\'summary\')">요약 · 판정으로</button>'
+                    + '<button type="button" onclick="window.__goScreen(\'charts\')">차트 분석으로</button>'
+                    + '</div>';
+
+      lastState = {
+        mode: "fix",
+        p: p,
+        dbS: dbSeries(p, sal),
+        dcS: dcS
+      };
+
+    } else {
+      var res = mc(p, sal, p.sw, p.trials, true);
+      var sorted = res.finals;
+      var med = percentile(sorted, 0.5);
+      var mean = 0;
+      for (var i = 0; i < sorted.length; i++) mean += sorted[i];
+      mean /= sorted.length;
+
+      summaryHtml += box2(db, med, med/db - 1, "중앙값", p);
+      summaryHtml += '<div class="verdict">DC가 DB를 이길 확률 '
+                  + '<span style="color:' + (res.winRate >= 0.5 ? "#d9534f" : "#2f6fb5") + '">' + pct(res.winRate,1) + '</span>'
+                  + '<div style="font-size:14px;font-weight:400;color:#6b7280;margin-top:4px">'
+                  + '거꾸로 말하면, ' + pct(1-res.winRate,1) + '의 경우에는 DB가 나았습니다'
+                  + ' · ' + p.trials.toLocaleString() + '회 시뮬레이션</div></div>';
+      summaryHtml += beCard(be, p);
+      summaryHtml += navButtonsHtml;
+
+      chartsHtml += '<div class="card"><h2>최종 수령액 분포</h2>'
+                 + '<canvas id="c2" width="980" height="340"></canvas>'
+                 + '<div class="legend"><span><i class="sw" style="background:#d9534f"></i>DC 결과 분포</span>'
+                 + '<span><i class="sw" style="background:#2f6fb5"></i>DB 확정액</span></div></div>';
+
+      chartsHtml += '<div class="card"><h2>경로 — 120개만 그려봤습니다</h2>'
+                 + '<canvas id="c3" width="980" height="340"></canvas>'
+                 + '<div class="legend"><span><i class="sw" style="background:#2f6fb5"></i>DB</span>'
+                 + '<span><i class="sw" style="background:#d9534f"></i>DC 개별 경로</span></div>'
+                 + '<div class="quick-next">'
+                 + '<button type="button" onclick="window.__goScreen(\'summary\')">요약 · 판정으로</button>'
+                 + '<button type="button" onclick="window.__goScreen(\'scenarios\')">시나리오 비교로</button>'
+                 + '</div></div>';
+
+      scenariosHtml += '<div class="card"><h2>결과 분포 — 운에 따라 이만큼 갈립니다</h2><table>'
+                    + '<tr><th>구간</th><th>DC 수령액</th><th>DB 대비</th></tr>'
+                    + row("최악 5% (하위)", percentile(sorted,0.05), db)
+                    + row("하위 25%", percentile(sorted,0.25), db)
+                    + row("중앙값 (50%)", med, db, true)
+                    + row("상위 25%", percentile(sorted,0.75), db)
+                    + row("최상 5%", percentile(sorted,0.95), db)
+                    + '<tr><td style="color:#6b7280">단순 평균</td><td class="num">' + won(mean)
+                    + '</td><td class="num" style="color:#6b7280">' + signPct(mean/db-1) + '</td></tr>'
+                    + '</table>'
+                    + '<div class="hint">평균 수익률은 똑같이 ' + pct(p.r,2) + '입니다. 그런데 결과는 이만큼 갈립니다.<br>'
+                    + '사람들은 주식 수익률을 <strong>고정된 숫자</strong>로 생각하지만, 실제로 받는 건 이 분포 중 '
+                    + '<strong>딱 한 칸</strong>입니다. 그리고 그 칸을 고를 수 없습니다.</div></div>';
+
+      scenariosHtml += switchTable(p, sal, db, true);
+      scenariosHtml += '<div class="quick-next">'
+                    + '<button type="button" onclick="window.__goScreen(\'summary\')">요약 · 판정으로</button>'
+                    + '<button type="button" onclick="window.__goScreen(\'charts\')">차트 분석으로</button>'
+                    + '</div>';
+
+      lastState = {
+        mode: "mc",
+        p: p,
+        db: db,
+        dbS: dbSeries(p, sal),
+        sorted: sorted,
+        paths: res.paths
+      };
+    }
+
+    el("summaryOut").innerHTML = summaryHtml;
+    el("chartsOut").innerHTML = chartsHtml;
+    el("scenariosOut").innerHTML = scenariosHtml;
+
+    if (currentScreen === "charts"){
+      renderChartsCanvas();
+    }
+  }
+
+  function renderChartsCanvas(){
+    if (!lastState) return;
+    if (lastState.mode === "fix"){
+      var cv1 = el("c1");
+      if (cv1) drawLines(cv1, lastState.dbS, lastState.dcS, lastState.p.n, lastState.p.sw);
+    } else {
+      var cv2 = el("c2");
+      var cv3 = el("c3");
+      if (cv2) drawHist(cv2, lastState.sorted, lastState.db);
+      if (cv3) drawPaths(cv3, lastState.dbS, lastState.paths, lastState.p.n);
+    }
+  }
+
+  window.__goScreen = showScreen;
+
+  function box2(db, dc, diff, label, p){
+    var swTxt = p.sw === 0 ? "지금 바로 전환" : (p.sw >= p.n ? "전환 안 함" : p.sw + "년 뒤 전환");
+    return '<div class="result">'
+      + '<div class="box db"><div class="tag">DB · 확정급여</div><div class="big">' + won(db) + '</div>'
+      + '<div class="note">퇴직 시점 임금 × 근속연수 · <strong>위험 없음</strong></div></div>'
+      + '<div class="box dc"><div class="tag">DC · 확정기여' + (label ? " (" + label + ")" : "") + '</div>'
+      + '<div class="big">' + won(dc) + '</div>'
+      + '<div class="note">' + swTxt + ' · DB 대비 <strong style="color:'
+      + (diff >= 0 ? "#d9534f" : "#2f6fb5") + '">' + signPct(diff) + '</strong></div></div></div>';
+  }
+
+  function verdict(diff, be, r){
+    var win = diff >= 0;
+    var txt = win ? "DC 승 — 수익률이 임금상승률을 넘었습니다"
+                  : "DB 승 — 수익률이 임금상승률을 못 넘었습니다";
+    var sub = (be !== null && be >= 0)
+      ? "넘어야 하는 선은 " + pct(be,2) + ", 지금 수익률은 " + pct(r,2) : "";
+    return '<div class="verdict"><span style="color:' + (win ? "#d9534f" : "#2f6fb5") + '">' + txt + '</span>'
+      + (sub ? '<div style="font-size:14px;font-weight:400;color:#6b7280;margin-top:4px">' + sub + '</div>' : '')
+      + '</div>';
+  }
+
+  function row(name, v, db, hl){
+    var d = v / db - 1;
+    return '<tr' + (hl ? ' class="hl"' : '') + '><td>' + name + '</td><td class="num">' + won(v) + '</td>'
+      + '<td class="num ' + (d >= 0 ? "win" : "lose") + '">' + signPct(d) + '</td></tr>';
+  }
+
+  function switchTable(p, sal, db, useMC){
+    var marks = [];
+    var cand = [0, Math.round(p.n*0.25), Math.round(p.n*0.5), Math.round(p.n*0.75), p.n];
+    for (var i = 0; i < cand.length; i++){
+      if (marks.indexOf(cand[i]) === -1) marks.push(cand[i]);
+    }
+    var rows = "", trials = useMC ? Math.min(3000, p.trials) : 0;
+
+    for (var j = 0; j < marks.length; j++){
+      var m = marks[j];
+      var name = m === 0 ? "지금 바로 전환" : (m >= p.n ? "전환 안 함 (DB 유지)" : m + "년 뒤 전환");
+      var isNow = (m === p.sw);
+      if (useMC){
+        var r2 = mc(p, sal, m, trials, false);
+        var med = percentile(r2.finals, 0.5), low = percentile(r2.finals, 0.05);
+        rows += '<tr' + (isNow ? ' class="hl"' : '') + '><td>' + name + '</td>'
+              + '<td class="num">' + (m >= p.n ? "—" : pct(r2.winRate,1)) + '</td>'
+              + '<td class="num ' + (med>=db?"win":"lose") + '">' + signPct(med/db-1) + '</td>'
+              + '<td class="num lose">' + signPct(low/db-1) + '</td></tr>';
+      } else {
+        var f = finalOf(p, sal, fixedReturns(p, p.r), m);
+        rows += '<tr' + (isNow ? ' class="hl"' : '') + '><td>' + name + '</td>'
+              + '<td class="num">' + won(f) + '</td>'
+              + '<td class="num ' + (f>=db?"win":"lose") + '">' + signPct(f/db-1) + '</td></tr>';
+      }
+    }
+
+    var head = useMC
+      ? '<tr><th>전환 시점</th><th>DB 이길 확률</th><th>중앙값</th><th>최악 5%</th></tr>'
+      : '<tr><th>전환 시점</th><th>DC 수령액</th><th>DB 대비</th></tr>';
+
+    var note = useMC
+      ? '늦게 전환하면 <strong>이길 확률만 줄어들고, 최악의 경우는 거의 개선되지 않습니다.</strong> '
+        + '목돈이 한꺼번에 넘어와 짧은 기간에 노출되니까 위험이 오히려 응축되기 때문입니다.'
+      : '수익률이 임금상승률보다 높으면 빨리 전환할수록 유리하고, 낮으면 빨리 전환할수록 더 크게 손해입니다.<br>'
+        + '<strong>전환 시점은 기대값을 바꾸는 게 아니라 "베팅 크기"를 바꾸는 레버입니다.</strong> '
+        + '수익률 = 임금상승률이면 전환 시점이 아무 의미가 없다는 것도 직접 확인해 보세요.';
+
+    return '<div class="card"><h2>언제 바꿀까 — "빨리 DC로 가라"는 말 검증</h2>'
+         + '<table>' + head + rows + '</table><div class="hint">' + note + '</div></div>';
+  }
+
+  function seqTable(p, sal, db){
+    if (p.n < 4) return "";
+    var r = p.r;
+    function make(kind){
+      var a = fixedReturns(p, r);
+      if (kind === "late"){ a[p.n-1] = -0.10; a[p.n-2] = -0.30; }
+      if (kind === "early"){ a[0] = -0.30; a[1] = -0.10; }
+      return a;
+    }
+    var flat = finalOf(p, sal, make("none"), p.sw);
+    var late = finalOf(p, sal, make("late"), p.sw);
+    var early = finalOf(p, sal, make("early"), p.sw);
+    return '<div class="card"><h2>순서가 결과를 바꿉니다 — 폭락이 언제 오느냐</h2><table>'
+      + '<tr><th>시나리오</th><th>DC 수령액</th><th>DB 대비</th></tr>'
+      + row("매년 꾸준히 " + pct(r,2), flat, db)
+      + row("초반 2년에 폭락 (-30%, -10%)", early, db)
+      + row("퇴직 직전 2년에 폭락 (-30%, -10%)", late, db, true)
+      + '</table><div class="hint">세 경우 모두 적립 기간 대부분이 ' + pct(r,2) + '입니다. 그런데 폭락이 끝에 오면 결과가 무너집니다.<br>'
+      + '<strong>DC의 위험은 수익률이 아니라 순서에 있습니다.</strong> 그리고 퇴직 날짜는 내가 고를 수 없습니다.</div></div>';
+  }
+
+  function beCard(be, p){
+    var beTxt = be === null ? "달성 불가 수준"
+              : (be < 0 ? pct(be,2) + " (손해만 안 보면 DC 승)" : pct(be,2));
+    var gap = (be !== null) ? p.r - be : 0;
+    return '<div class="card"><h2>손익분기 — DC가 넘어야 하는 선</h2>'
+      + '<div style="font-size:34px;font-weight:800;letter-spacing:-1px;margin:4px 0">' + beTxt + '</div>'
+      + (be !== null ? '<div style="color:#6b7280;font-size:14px">지금 설정한 실효 수익률 ' + pct(p.r,2)
+        + ' → 초과분 <strong style="color:' + (gap>=0?"#d9534f":"#2f6fb5") + '">'
+        + (gap>=0?"+":"") + (gap*100).toFixed(2) + '%p</strong></div>' : '')
+      + '<div class="hint">임금피크제가 없으면 이 선은 <strong>임금상승률과 거의 같아지고, 근속연수와 전환 시점에 무관</strong>합니다. '
+      + 'DB는 퇴직 시점 임금이 전체 근속연수에 소급 곱해지니까, 사실상 임금상승률만큼 복리로 굴러가는 무위험 자산이기 때문입니다.<br><br>'
+      + '그래서 이 선을 겨우 맞추는 건 의미가 없습니다. 똑같은 결과를 <strong>위험만 더 지고</strong> 받는 셈이니까요. '
+      + '넘을 거면 넉넉히 넘어야 하고, 그걸 <strong>남은 기간 내내 유지</strong>해야 합니다.'
+      + (p.peakOn ? '<br><br>지금은 임금피크제가 켜져 있어서 이 선이 많이 낮아졌습니다. 피크제가 있으면 DC가 유리해지는 게 이 이유입니다.' : '')
+      + '</div></div>';
+  }
+
+  // ---------- 그리기 ----------
+  function setup(cv){
+    var ratio = window.devicePixelRatio || 1;
+    var w = cv.clientWidth || 980;
+    var h = Math.round(w * (cv.height / cv.width));
+    cv.width = w * ratio; cv.height = h * ratio;
+    cv.style.height = h + "px";
+    var g = cv.getContext("2d");
+    g.scale(ratio, ratio);
+    g.clearRect(0, 0, w, h);
+    g.font = "12px -apple-system, 'Malgun Gothic', sans-serif";
+    return { g: g, w: w, h: h };
+  }
+
+  function axes(g, w, h, pad, yMax, xMax, xLabel){
+    g.strokeStyle = "#e3e6ea"; g.fillStyle = "#9aa3ad"; g.lineWidth = 1;
+    for (var i = 0; i <= 4; i++){
+      var y = pad.t + (h - pad.t - pad.b) * i / 4;
+      g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w - pad.r, y); g.stroke();
+      g.textAlign = "right"; g.textBaseline = "middle";
+      g.fillText(Math.round(yMax*(1-i/4)/10000*10)/10 + "억", pad.l - 8, y);
+    }
+    g.textAlign = "center"; g.textBaseline = "top";
+    var steps = Math.min(xMax, 10);
+    for (var k = 0; k <= steps; k++){
+      var xv = Math.round(xMax * k / steps);
+      g.fillText(xv + (xLabel||""), pad.l + (w-pad.l-pad.r)*(xv/xMax), h - pad.b + 8);
+    }
+  }
+
+  function drawLines(cv, dbS, dcS, n, sw){
+    var s = setup(cv), g = s.g, w = s.w, h = s.h;
+    var pad = { l: 52, r: 16, t: 14, b: 28 };
+    var yMax = Math.max(Math.max.apply(null, dbS), Math.max.apply(null, dcS)) * 1.1 || 1;
+    axes(g, w, h, pad, yMax, n, "년");
+    function X(i){ return pad.l + (w-pad.l-pad.r) * ((i+1)/n); }
+    function Y(v){ return pad.t + (h-pad.t-pad.b) * (1 - v/yMax); }
+    if (sw > 0 && sw < n){
+      var x = X(sw-1);
+      g.strokeStyle = "#c9ced4"; g.setLineDash([4,4]); g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(x, pad.t); g.lineTo(x, h-pad.b); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = "#9aa3ad"; g.textAlign = "left"; g.textBaseline = "top";
+      g.fillText(" DC 전환", x, pad.t);
+    }
+    function line(arr, color){
+      g.strokeStyle = color; g.lineWidth = 2.5; g.beginPath();
+      for (var i = 0; i < arr.length; i++){
+        if (i === 0) g.moveTo(X(i), Y(arr[i])); else g.lineTo(X(i), Y(arr[i]));
+      }
+      g.stroke();
+    }
+    line(dbS, "#2f6fb5");
+    line(dcS, "#d9534f");
+  }
+
+  function drawPaths(cv, dbS, paths, n){
+    var s = setup(cv), g = s.g, w = s.w, h = s.h;
+    var pad = { l: 52, r: 16, t: 14, b: 28 };
+    var mx = Math.max.apply(null, dbS);
+    for (var i = 0; i < paths.length; i++){
+      var m = Math.max.apply(null, paths[i]);
+      if (m > mx) mx = m;
+    }
+    var yMax = mx * 1.05 || 1;
+    axes(g, w, h, pad, yMax, n, "년");
+    function X(i){ return pad.l + (w-pad.l-pad.r)*((i+1)/n); }
+    function Y(v){ return pad.t + (h-pad.t-pad.b)*(1 - v/yMax); }
+    g.strokeStyle = "rgba(217,83,79,0.18)"; g.lineWidth = 1;
+    for (var t = 0; t < paths.length; t++){
+      g.beginPath();
+      for (var k = 0; k < paths[t].length; k++){
+        if (k === 0) g.moveTo(X(k), Y(paths[t][k])); else g.lineTo(X(k), Y(paths[t][k]));
+      }
+      g.stroke();
+    }
+    g.strokeStyle = "#2f6fb5"; g.lineWidth = 3; g.beginPath();
+    for (var j = 0; j < dbS.length; j++){
+      if (j === 0) g.moveTo(X(j), Y(dbS[j])); else g.lineTo(X(j), Y(dbS[j]));
+    }
+    g.stroke();
+  }
+
+  function drawHist(cv, sorted, db){
+    var s = setup(cv), g = s.g, w = s.w, h = s.h;
+    var pad = { l: 52, r: 16, t: 14, b: 40 };
+    var lo = sorted[0], hi = percentile(sorted, 0.99);
+    if (hi <= lo) hi = lo + 1;
+    var bins = 36, counts = [];
+    for (var z = 0; z < bins; z++) counts.push(0);
+    for (var i = 0; i < sorted.length; i++){
+      var v = Math.min(sorted[i], hi);
+      var b = Math.min(bins-1, Math.floor((v-lo)/(hi-lo)*bins));
+      if (b >= 0) counts[b]++;
+    }
+    var cMax = Math.max.apply(null, counts) || 1;
+    var plotW = w - pad.l - pad.r, plotH = h - pad.t - pad.b;
+    g.strokeStyle = "#e3e6ea";
+    for (var k = 0; k <= 4; k++){
+      var y = pad.t + plotH*k/4;
+      g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w-pad.r, y); g.stroke();
+    }
+    var bw = plotW / bins;
+    for (var j = 0; j < bins; j++){
+      var bh = plotH * counts[j] / cMax;
+      var mid = lo + (hi-lo)*(j+0.5)/bins;
+      g.fillStyle = mid >= db ? "#d9534f" : "rgba(217,83,79,0.42)";
+      g.fillRect(pad.l + bw*j + 0.6, pad.t + plotH - bh, bw - 1.2, bh);
+    }
+    if (db >= lo && db <= hi){
+      var dx = pad.l + plotW*(db-lo)/(hi-lo);
+      g.strokeStyle = "#2f6fb5"; g.lineWidth = 2.5; g.setLineDash([5,4]);
+      g.beginPath(); g.moveTo(dx, pad.t); g.lineTo(dx, pad.t+plotH); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = "#2f6fb5"; g.textAlign = "center"; g.textBaseline = "bottom";
+      g.fillText("DB " + won(db), dx, pad.t + 12);
+    }
+    g.fillStyle = "#9aa3ad"; g.textAlign = "center"; g.textBaseline = "top";
+    for (var q = 0; q <= 4; q++){
+      g.fillText(Math.round((lo+(hi-lo)*q/4)/10000*10)/10 + "억", pad.l + plotW*q/4, pad.t+plotH+10);
+    }
+    g.textAlign = "right";
+    g.fillText("오른쪽(진한색) = DB보다 많이 받는 경우", w - pad.r, pad.t + plotH + 24);
+  }
+
+  window.addEventListener("resize", function(){
+    clearTimeout(window.__rz);
+    window.__rz = setTimeout(function(){
+      calculateAndRender();
+    }, 180);
+  });
+
+  calculateAndRender();
+})();
+</script>
+</body>
+</html>
